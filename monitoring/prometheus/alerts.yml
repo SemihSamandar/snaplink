@@ -1,0 +1,39 @@
+groups:
+  - name: snaplink
+    rules:
+      # The app did not answer the last scrapes for 30 seconds
+      - alert: SnapLinkDown
+        expr: up{job="snaplink"} == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: SnapLink is down
+          description: Prometheus could not scrape {{ $labels.instance }} for 30 seconds.
+
+      # More than 20% of requests end with a 4xx or 5xx status
+      - alert: SnapLinkHighErrorRate
+        expr: |
+          sum(rate(http_requests_total{job="snaplink", status=~"4..|5.."}[1m]))
+            /
+          sum(rate(http_requests_total{job="snaplink"}[1m]))
+            > 0.20
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: High error rate on SnapLink
+          description: '{{ $value | humanizePercentage }} of requests failed in the last minute.'
+
+      # 95% of requests should finish in under 1 second
+      - alert: SnapLinkSlowResponses
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le) (rate(http_request_duration_seconds_bucket{job="snaplink"}[1m]))
+          ) > 1
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: SnapLink responses are slow
+          description: 'p95 response time is {{ $value | humanizeDuration }}.'
