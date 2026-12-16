@@ -1,0 +1,10 @@
+# Load every dashboard JSON file in /var/lib/grafana/dashboards at startup
+apiVersion: 1
+
+providers:
+  - name: snaplink
+    folder: SnapLink
+    type: file
+    allowUiUpdates: true
+    options:
+      path: /var/lib/grafana/dashboards
