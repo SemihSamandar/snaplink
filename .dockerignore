@@ -1,0 +1,12 @@
+node_modules
+npm-debug.log
+coverage
+.git
+.github
+.env
+monitoring
+docs
+scripts
+tests
+docker-compose.yml
+README.md
