@@ -1,0 +1,59 @@
+// Grafana Alloy: collects the logs of the SnapLink container and sends them to Loki.
+//
+//   Docker (container stdout) -> discovery -> relabel -> JSON parse -> Loki
+
+// 1. Find running containers through the Docker socket
+discovery.docker "containers" {
+  host = "unix:///var/run/docker.sock"
+}
+
+// 2. Keep only the "app" service of this compose project and add readable labels
+discovery.relabel "app" {
+  targets = discovery.docker.containers.targets
+
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    regex         = "app"
+    action        = "keep"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    target_label  = "service"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/(.*)"
+    target_label  = "container"
+  }
+}
+
+// 3. Read the log lines of those containers
+loki.source.docker "app" {
+  host          = "unix:///var/run/docker.sock"
+  targets       = discovery.relabel.app.output
+  labels        = { job = "snaplink" }
+  forward_to    = [loki.process.json.receiver]
+}
+
+// 4. The app writes JSON logs; turn the "level" field into a Loki label
+//    so logs can be filtered with {level="error"}
+loki.process "json" {
+  stage.json {
+    expressions = { level = "level" }
+  }
+
+  stage.labels {
+    values = { level = "" }
+  }
+
+  forward_to = [loki.write.local.receiver]
+}
+
+// 5. Send to Loki
+loki.write "local" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}
